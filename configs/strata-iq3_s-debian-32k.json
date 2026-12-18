@@ -1,0 +1,51 @@
+{
+  "exe": "component:strata-engine",
+  "backend": "cuda",
+  "args": [
+    "--pack",
+    "/opt/ai-tools/strata/packs/iq3_s",
+    "--native",
+    "/opt/ai-tools/strata/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf",
+    "/opt/ai-tools/strata/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--expert-cache",
+    "auto",
+    "--prefill",
+    "16384",
+    "--spec",
+    "4",
+    "--spec-min-p",
+    "0.9",
+    "--mtp",
+    "/opt/ai-tools/strata/mtp/rt",
+    "--max-context",
+    "32768",
+    "--kv",
+    "int8",
+    "--vision",
+    "--ple-io",
+    "direct"
+  ],
+  "cwd": "/opt/ai-tools/strata-work",
+  "tokenizer": "/opt/ai-tools/strata/packs/iq3_s/tokenizer",
+  "model_name": "qwen3.8-flash-next-iq3_s",
+  "reasoning_budget_tokens": 102400,
+  "log": "/opt/ai-tools/strata-work/strata-iq3_s-debian.log",
+  "host": "127.0.0.1",
+  "port": 8095,
+  "parallel": 1,
+  "vision": {
+    "exe": "/opt/ai-tools/strata/components/engine/0.1.61-linux-x86_64-cuda-local/strata-vision",
+    "cpu_exe": "/opt/ai-tools/strata/components/engine/0.1.61-linux-x86_64-cuda-local/strata-vision",
+    "mmproj": "/opt/ai-tools/strata/models/IQ3_S/mmproj-Qwen3.8-Flash-Next-BF16.gguf",
+    "model": "/opt/ai-tools/strata/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "gpu": false,
+    "gpu_on_demand": false
+  },
+  "sampling": {
+    "temperature": 0.7,
+    "top_k": 20,
+    "top_p": 0.9,
+    "min_p": 0.1
+  }
+}

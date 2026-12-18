@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata</title>
+<link rel="icon" href="web/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="web/tokens.css">
+<link rel="stylesheet" href="web/components.css">
+<link rel="stylesheet" href="web/app.css">
+<script>
+  // the theme before the first paint: the saved choice, else the system's
+  try {
+    const t = localStorage.getItem("strata.theme") ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+</head>
+<body>
+<header class="st-header">
+  <span class="st-header__brand">Strata</span>
+  <nav class="st-tabs" role="tablist" aria-label="Views">
+    <button class="st-tab" role="tab" id="tab-btn-chat" aria-controls="view-chat" aria-selected="true" data-tab="chat">
+      <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-chat"/></svg>Chat</button>
+    <button class="st-tab" role="tab" id="tab-btn-images" aria-controls="view-images" aria-selected="false" data-tab="images" hidden>
+      <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-image"/></svg>Images</button>
+    <button class="st-tab" role="tab" id="tab-btn-monitor" aria-controls="view-monitor" aria-selected="false" data-tab="monitor">
+      <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-activity"/></svg>Monitor</button>
+    <button class="st-tab" role="tab" id="tab-btn-about" aria-controls="view-about" aria-selected="false" data-tab="about">
+      <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-info"/></svg>About</button>
+  </nav>
+  <span class="st-header__spacer"></span>
+  <span class="st-pill" id="pill" data-state="idle" role="status" aria-live="polite">
+    <span class="st-pill__dot"></span><span id="pill-text">Connecting&hellip;</span></span>
+  <button class="st-btn st-btn--icon" id="theme-btn" title="Light / dark" aria-label="Switch between light and dark">
+    <svg class="st-icon"><use id="theme-icon" href="web/sprite.svg#i-moon"/></svg></button>
+</header>
+
+<main>
+  <!-- ============================ Chat ============================ -->
+  <section class="view view--chat" id="view-chat" role="tabpanel" aria-labelledby="tab-btn-chat">
+    <div class="chat-sessions-bar" aria-label="Conversation history">
+      <label for="chat-session-select">Conversations</label>
+      <select class="st-input" id="chat-session-select" aria-label="Select a saved conversation"></select>
+      <button type="button" class="st-btn st-btn--secondary" id="chat-clear-btn" title="Clear all messages in this conversation">Clear messages</button>
+      <button type="button" class="st-btn st-btn--danger" id="chat-delete-btn" title="Delete this conversation">Delete chat</button>
+      <button type="button" class="st-btn st-btn--secondary" id="chat-archive-export" title="Save every conversation and its attachments in one JSON file">Export all</button>
+      <button type="button" class="st-btn st-btn--secondary" id="chat-archive-import" title="Restore all conversations from a JSON backup">Import all</button>
+      <button type="button" class="st-btn st-btn--secondary" id="chat-archive-raw" title="Download unmodified local storage for manual recovery">Raw backup</button>
+      <input type="file" id="chat-archive-file" accept=".json,application/json" hidden>
+    </div>
+    <div class="chat-scroll" id="chat-scroll">
+      <div class="chat" id="chat">
+        <div class="chat-empty" id="chat-empty">
+          <div class="chat-empty__title">Ask anything</div>
+          <div class="chat-empty__sub" id="chat-empty-sub">The model runs on this PC. Nothing leaves it.</div>
+        </div>
+      </div>
+    </div>
+    <div class="composer-wrap">
+      <form class="st-composer" id="composer">
+        <div class="attachments" id="attachments" hidden></div>
+        <textarea id="input" rows="2" placeholder="Ask anything&hellip;" aria-label="Message"></textarea>
+        <div class="st-composer__bar">
+          <button type="button" class="st-btn st-btn--icon" id="attach-btn" title="Attach a text file (or drop it here)" aria-label="Attach a file">
+            <svg class="st-icon"><use href="web/sprite.svg#i-attach"/></svg></button>
+          <input type="file" id="file" multiple hidden>
+          <button type="button" class="st-btn st-btn--icon" id="new-btn" title="New chat" aria-label="New chat">
+            <svg class="st-icon"><use href="web/sprite.svg#i-new-chat"/></svg></button>
+          <button type="button" class="st-btn st-btn--icon" id="export-btn" title="Save this chat as Markdown" aria-label="Save this chat">
+            <svg class="st-icon"><use href="web/sprite.svg#i-download"/></svg></button>
+          <button type="button" class="st-btn st-btn--icon" id="sampling-btn" title="Sampling and thinking" aria-label="Sampling and thinking">
+            <svg class="st-icon"><use href="web/sprite.svg#i-settings"/></svg></button>
+          <span class="spacer"></span>
+          <span class="composer-hint" id="composer-hint"></span>
+          <button type="button" class="st-btn st-btn--secondary" id="stop-btn" hidden>
+            <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-stop"/></svg>Stop</button>
+          <button type="submit" class="st-btn st-btn--primary st-btn--send" id="send-btn" aria-label="Send">
+            <svg class="st-icon"><use href="web/sprite.svg#i-send"/></svg></button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============================ Images ============================ -->
+  <section class="view view--images" id="view-images" role="tabpanel" aria-labelledby="tab-btn-images" hidden>
+    <div class="about">
+      <form class="st-card img-form" id="img-form">
+        <span class="card-title" id="img-title">Make an image</span>
+        <textarea class="st-input img-prompt" id="img-prompt" rows="3" placeholder="Describe the image&hellip;" aria-label="Prompt"></textarea>
+        <div class="img-row">
+          <label class="st-field">Size
+            <select class="st-input" id="img-size">
+              <option>1024x1024</option><option>1536x1024</option><option>1024x1536</option>
+              <option>768x768</option><option>512x512</option></select></label>
+          <label class="st-field">Seed
+            <input class="st-input" id="img-seed" type="number" min="0" placeholder="random"></label>
+          <button type="submit" class="st-btn st-btn--primary" id="img-go">Generate</button>
+        </div>
+        <span class="composer-hint" id="img-hint">One image at a time; a chat request waits for it (and the other way round).</span>
+      </form>
+      <div class="img-results" id="img-results"></div>
+    </div>
+  </section>
+
+  <!-- ============================ Monitor ============================ -->
+  <section class="view view--monitor" id="view-monitor" role="tabpanel" aria-labelledby="tab-btn-monitor" hidden>
+    <div class="monitor">
+      <div class="st-card state-card">
+        <div class="state-card__head">
+          <span class="card-title">Model state</span>
+          <span class="badges" id="state-badges">
+            <span class="st-badge" data-s="idle">Idle</span>
+            <span class="st-badge st-badge--reading" data-s="reading">Reading</span>
+            <span class="st-badge st-badge--generating" data-s="generating">Generating</span>
+            <span class="st-badge st-badge--queued" data-s="queued">Queued</span>
+            <span class="st-badge st-badge--error" data-s="error">Error</span>
+          </span>
+        </div>
+        <div class="state-card__row"><span id="state-label">Waiting for a request</span><span class="muted" id="state-detail"></span></div>
+        <div class="st-progress" id="state-progress"><div class="st-progress__bar" id="state-bar" style="width:0%"></div></div>
+      </div>
+
+      <div class="metrics" id="metrics">
+        <!-- filled by app.js: Speed, GPU load, VRAM, GPU temp, Power, PCIe, CPU, Disk read -->
+      </div>
+
+      <div class="monitor-row">
+        <div class="st-card ctx-card">
+          <span class="card-title">Context fill</span>
+          <div class="ctx-gauge">
+            <svg class="st-gauge" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="st-gauge__track" cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-linecap="round"
+                      stroke-dasharray="235.6 314.2" transform="rotate(135 60 60)"/>
+              <circle class="st-gauge__fill" id="ctx-fill" cx="60" cy="60" r="50" fill="none" stroke-width="10"
+                      stroke-linecap="round" stroke-dasharray="0 314.2" transform="rotate(135 60 60)"/>
+            </svg>
+            <div class="ctx-gauge__label"><span class="ctx-gauge__pct" id="ctx-pct">0%</span><span class="muted" id="ctx-sub">&ndash;</span></div>
+          </div>
+          <div class="bar-row"><span>Experts in VRAM</span><span class="muted" id="slots-text">&ndash;</span></div>
+          <div class="st-progress"><div class="st-progress__bar" id="slots-bar" style="width:0%"></div></div>
+          <div class="bar-row"><span>System RAM</span><span class="muted" id="ram-text">&ndash;</span></div>
+          <div class="st-progress" id="ram-progress"><div class="st-progress__bar" id="ram-bar" style="width:0%"></div></div>
+          <div class="bar-row"><span>GPU temperature</span><span class="muted" id="temp-text">&ndash;</span></div>
+          <div class="st-progress" data-tone="warn"><div class="st-progress__bar" id="temp-bar" style="width:0%"></div></div>
+        </div>
+        <div class="st-card req-card">
+          <div class="req-head"><span class="card-title">Recent requests</span>
+            <button class="st-btn st-btn--secondary" id="req-all" hidden>Show all</button></div>
+          <div class="table-wrap" id="req-wrap">
+            <table class="st-table">
+              <thead><tr><th>Time</th><th>Status</th><th class="num">Prompt</th><th class="num">Reused</th><th class="num">Output</th>
+                <th class="num" title="New prompt tokens per second, excluding reused cache tokens (engine prompt time)">Prefill t/s</th><th class="num">Decode t/s</th><th class="num" title="While writing the answer: the share of the experts looked up that were already in VRAM. Experts the GPU read over PCIe (--pcie-frac) are not counted in it; their share of all routed experts is shown after it (+N% PCIe)">VRAM hit rate</th><th class="num">Duration</th></tr></thead>
+              <tbody id="req-body"><tr><td colspan="9" class="muted">No requests yet</td></tr></tbody>
+            </table>
+          </div>
+          <p class="muted req-totals" id="req-totals"></p>
+        </div>
+      </div>
+
+      <div class="st-card cc-card" id="cc-card">
+        <div class="req-head"><span class="card-title">Conversation cache</span><span class="muted small" id="cc-sum"></span></div>
+        <div class="cc-bars" id="cc-bars" hidden>
+          <div><div class="bar-row"><span>Parked conversations</span><span class="muted" id="cc-slots-text">&ndash;</span></div>
+            <div class="st-progress"><div class="st-progress__bar" id="cc-slots-bar" style="width:0%"></div></div></div>
+          <div><div class="bar-row"><span>Their memory (RAM)</span><span class="muted" id="cc-mem-text">&ndash;</span></div>
+            <div class="st-progress"><div class="st-progress__bar" id="cc-mem-bar" style="width:0%"></div></div></div>
+        </div>
+        <dl class="facts" id="cc-facts"></dl>
+        <p class="muted small cc-note" id="cc-note"></p>
+      </div>
+
+      <div class="st-card mcp-card" id="mcp-card" hidden>
+        <div class="req-head"><span class="card-title">MCP servers</span><span class="muted small" id="mcp-sum"></span></div>
+        <div class="mcp-list" id="mcp-list"></div>
+        <p class="muted small mcp-note">Their tools run on this PC with your rights, when the model decides to call them
+          (in this page's chat only; switch it off in Sampling).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ About ============================ -->
+  <section class="view view--about" id="view-about" role="tabpanel" aria-labelledby="tab-btn-about" hidden>
+    <div class="about">
+      <div class="st-card">
+        <span class="card-title">Model and engine</span>
+        <dl class="facts" id="facts-engine"></dl>
+      </div>
+      <div class="st-card">
+        <span class="card-title">This PC</span>
+        <dl class="facts" id="facts-hw"></dl>
+      </div>
+      <div class="st-card">
+        <span class="card-title">Connect your tools</span>
+        <p class="muted">Any OpenAI- or Anthropic-compatible client works with these addresses.</p>
+        <dl class="facts" id="facts-api"></dl>
+      </div>
+      <div class="st-card">
+        <span class="card-title">Settings</span>
+        <div class="st-field">
+          <label class="st-label" for="api-key">API key <output>only if the server was started with one</output></label>
+          <input class="st-input" id="api-key" type="password" autocomplete="off" placeholder="Not needed">
+        </div>
+        <div class="toggle-row"><span>Dark theme</span>
+          <button class="st-toggle" id="dark-toggle" role="switch" aria-checked="false" aria-label="Dark theme"></button></div>
+        <p class="muted small">Chats, settings and the key are kept in this browser only.
+          <a href="https://github.com/Niko1221/Strata" target="_blank" rel="noopener noreferrer">Strata on GitHub</a></p>
+      </div>
+      <div class="st-card cfg-card" id="cfg-card" hidden>
+        <div class="req-head"><span class="card-title">Model settings</span><span class="muted small" id="cfg-file"></span></div>
+        <p class="muted small">Read-only view of the loaded run config. Strata never rewrites model JSON files.
+          Change persistent values manually; live PCIe/MTP testing is available in the Sampling drawer and stays in RAM.</p>
+        <form class="cfg-form" id="cfg-form"></form>
+        <div class="cfg-actions"><button class="st-btn st-btn--primary" id="cfg-save" type="button" hidden>Save</button>
+          <span class="muted small" id="cfg-msg" role="status">Read-only.</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================ Sampling drawer ============================ -->
+<aside class="st-drawer" id="drawer" data-open="false" aria-label="Sampling and thinking" aria-hidden="true">
+  <div class="st-drawer__head"><span class="card-title">Sampling</span>
+    <button class="st-btn st-btn--icon" id="drawer-close" aria-label="Close">
+      <svg class="st-icon"><use href="web/sprite.svg#i-chevron"/></svg></button></div>
+  <div class="st-drawer__body">
+    <details class="st-system-panel" id="system-panel">
+      <summary>System instructions and templates</summary>
+      <div class="st-system-panel__inner">
+        <label class="st-label" for="system-text">Instruction for the next request</label>
+        <textarea class="st-input st-system-textarea" id="system-text" rows="7" maxlength="32768"
+                  spellcheck="true" placeholder="You are a helpful assistant…"></textarea>
+        <label class="st-system-checkbox"><input type="checkbox" id="system-enabled"> Enable these instructions</label>
+        <label class="st-label" for="system-priority">Instruction role / priority</label>
+        <select class="st-input" id="system-priority">
+          <option value="system">System (higher priority)</option>
+          <option value="user">User (normal message before chat)</option>
+        </select>
+        <p class="muted small">System is a leading role in the request. User is an ordinary message before the chat.
+          Server-configured system_prompt_priority may override either. Changes take effect on the next request, not during generation.</p>
+        <button type="button" class="st-btn st-btn--primary" id="system-apply">Apply instruction</button>
+        <p class="muted small" id="system-state" role="status"></p>
+        <label class="st-label" for="system-preset-select">Saved instruction templates</label>
+        <select class="st-input" id="system-preset-select"><option value="">Select a template…</option></select>
+        <div class="st-preset-actions">
+          <button type="button" class="st-btn st-btn--secondary" id="system-load">Load draft</button>
+          <button type="button" class="st-btn st-btn--danger" id="system-delete">Delete</button>
+        </div>
+        <label class="st-label" for="system-preset-name">Save editor contents as a template</label>
+        <input class="st-input" id="system-preset-name" maxlength="60" type="text" autocomplete="off" placeholder="Template name">
+        <button type="button" class="st-btn st-btn--secondary" id="system-save">Save template</button>
+        <div class="st-preset-actions">
+          <button type="button" class="st-btn st-btn--secondary" id="system-import">Import JSON</button>
+          <button type="button" class="st-btn st-btn--secondary" id="system-export">Export JSON</button>
+        </div>
+        <input hidden type="file" id="system-import-file" accept=".json,application/json" aria-label="Import instruction templates">
+        <p class="muted small">Templates are local to this browser and are not sent to other API clients.
+          Export includes your instruction text: review it for sensitive information before sharing.
+          Loading or importing does not change the active instruction until Apply is clicked.</p>
+      </div>
+    </details>
+    <section class="st-preset-panel" aria-label="Saved sampling presets">
+      <label class="st-label" for="preset-select">Named sampling presets</label>
+      <select class="st-input" id="preset-select" aria-label="Choose a saved preset">
+        <option value="">Select a preset…</option>
+      </select>
+      <div class="st-preset-actions">
+        <button class="st-btn st-btn--secondary" id="preset-load" type="button">Load</button>
+        <button class="st-btn st-btn--danger" id="preset-delete" type="button">Delete</button>
+      </div>
+      <label class="st-label" for="preset-name">Save current panel values as</label>
+      <input class="st-input" id="preset-name" type="text" maxlength="60" autocomplete="off"
+             placeholder="Preset name" aria-label="Preset name">
+      <button class="st-btn st-btn--secondary" id="preset-save" type="button">Save preset</button>
+      <div class="st-preset-actions">
+        <button class="st-btn st-btn--secondary" id="preset-import" type="button">Import JSON</button>
+        <button class="st-btn st-btn--secondary" id="preset-export" type="button">Export JSON</button>
+      </div>
+      <input type="file" id="preset-import-file" accept=".json,application/json" hidden
+             aria-label="Select a JSON file with sampling presets">
+      <p class="muted small st-preset-hint">Stored in this browser only. Import replaces the named presets,
+        not your active settings. Apply is required to use a loaded preset. API keys are never exported.</p>
+    </section>
+    <section class="st-runtime-tune" aria-label="Runtime speed tuning">
+      <div class="st-runtime-tune__head">
+        <div><span class="card-title">Runtime speed tuning</span>
+          <p class="muted small">Applied to the next request only. No model restart and no run-config JSON changes.</p></div>
+        <button class="st-btn st-btn--secondary" id="s-tune-reset" type="button">Reset</button>
+      </div>
+      <div class="st-runtime-tune__row">
+        <div class="st-runtime-tune__label">
+          <label class="st-label" for="s-pcie">PCIe frac <output id="o-pcie"></output></label>
+          <span class="muted small" id="s-pcie-model">Model: –</span>
+        </div>
+        <label class="st-runtime-default"><input type="checkbox" id="s-pcie-default"> Default from model config</label>
+        <div class="st-sampling-line">
+          <input class="st-slider" type="range" id="s-pcie" min="0" max="1" step="0.01">
+          <input class="st-input st-sampling-number" id="n-pcie" type="number" min="0" max="1" step="0.01" aria-label="PCIe frac precise value">
+        </div>
+      </div>
+      <div class="st-runtime-tune__row">
+        <div class="st-runtime-tune__label">
+          <label class="st-label" for="s-mtp">MTP threshold <output id="o-mtp"></output></label>
+          <span class="muted small" id="s-mtp-model">Model: –</span>
+        </div>
+        <label class="st-runtime-default"><input type="checkbox" id="s-mtp-default"> Default from model config</label>
+        <div class="st-sampling-line">
+          <input class="st-slider" type="range" id="s-mtp" min="0" max="1" step="0.01">
+          <input class="st-input st-sampling-number" id="n-mtp" type="number" min="0" max="1" step="0.01" aria-label="MTP threshold precise value">
+        </div>
+      </div>
+      <p class="muted small st-runtime-tune__note">MTP threshold is Strata's <code>spec_min_p</code>. The MTP head itself must already be loaded.
+        The selection is stored in this browser. Apply also changes the resident engine immediately in RAM (no JSON write, no restart); it becomes the engine default for subsequent requests until another live override changes it.</p>
+    </section>
+    <div class="st-field">
+      <label class="st-label" for="s-thinking">Thinking <output id="o-thinking"></output></label>
+      <div class="seg" id="s-thinking" role="radiogroup" aria-label="Thinking">
+        <button type="button" role="radio" data-v="none">Off</button><button type="button" role="radio" data-v="low">Low</button>
+        <button type="button" role="radio" data-v="medium">Medium</button><button type="button" role="radio" data-v="high">High</button>
+      </div>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-temp">Temperature <output id="o-temp"></output></label>
+      <div class="st-sampling-line">
+        <input class="st-slider" type="range" id="s-temp" min="0" max="2" step="0.01">
+        <input class="st-input st-sampling-number" id="n-temp" type="number" min="0" max="2" step="0.01" aria-label="Temperature precise value">
+      </div>
+      <span class="muted small">0 = always the most likely word (exact, repeatable)</span>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-topp">Top-p <output id="o-topp"></output></label>
+      <div class="st-sampling-line">
+        <input class="st-slider" type="range" id="s-topp" min="0.001" max="1" step="0.001">
+        <input class="st-input st-sampling-number" id="n-topp" type="number" min="0.001" max="1" step="0.001" aria-label="Top-p precise value">
+      </div>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-topk">Top-k <output id="o-topk"></output></label>
+      <div class="st-sampling-line">
+        <input class="st-slider" type="range" id="s-topk" min="1" max="64" step="1">
+        <input class="st-input st-sampling-number" id="n-topk" type="number" min="1" max="64" step="1" aria-label="Top-k precise value">
+      </div>
+      <span class="muted small">Strata's current sampling backend supports at most 64 candidates</span>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-minp">Min-p <output id="o-minp"></output></label>
+      <div class="st-sampling-line">
+        <input class="st-slider" type="range" id="s-minp" min="0" max="1" step="0.001">
+        <input class="st-input st-sampling-number" id="n-minp" type="number" min="0" max="1" step="0.001" aria-label="Min-p precise value">
+      </div>
+      <span class="muted small">0 = off; filters tokens relative to the most likely token when sampling</span>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-repeat">Repetition penalty <output id="o-repeat"></output></label>
+      <div class="st-sampling-line">
+        <input class="st-slider" type="range" id="s-repeat" min="0.5" max="3" step="0.01">
+        <input class="st-input st-sampling-number" id="n-repeat" type="number" min="0.5" max="3" step="0.01" aria-label="Repetition penalty precise value">
+      </div>
+      <span class="muted small">1 = off; applies to the last N tokens</span>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-presence">Presence penalty <output id="o-presence"></output></label>
+      <div class="st-sampling-line">
+        <input class="st-slider" type="range" id="s-presence" min="0" max="2" step="0.01">
+        <input class="st-input st-sampling-number" id="n-presence" type="number" min="0" max="2" step="0.01" aria-label="Presence penalty precise value">
+      </div>
+      <span class="muted small">0 = off; discourages tokens already present in the window</span>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-frequency">Frequency penalty <output id="o-frequency"></output></label>
+      <div class="st-sampling-line">
+        <input class="st-slider" type="range" id="s-frequency" min="0" max="2" step="0.01">
+        <input class="st-input st-sampling-number" id="n-frequency" type="number" min="0" max="2" step="0.01" aria-label="Frequency penalty precise value">
+      </div>
+      <span class="muted small">0 = off; penalizes tokens according to how often they occurred</span>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-penalty-n">Penalty history <output>last N tokens; maximum 4096</output></label>
+      <input class="st-input" id="s-penalty-n" type="number" min="1" max="4096" step="1" placeholder="64">
+      <span class="muted small">Only used when at least one penalty is active</span>
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-max">Max tokens <output>empty = until done</output></label>
+      <input class="st-input" id="s-max" type="number" min="1" step="1" placeholder="Until done">
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-seed">Seed <output>empty = random</output></label>
+      <input class="st-input" id="s-seed" type="number" min="1" step="1" placeholder="Random">
+    </div>
+    <div class="st-field">
+      <label class="st-label" for="s-stop">Stop sequences <output>up to 16</output></label>
+      <textarea class="st-input st-stop-input" id="s-stop" rows="3" maxlength="4096"
+                placeholder="One stop sequence per line" spellcheck="false"
+                aria-describedby="s-stop-help"></textarea>
+      <span class="muted small" id="s-stop-help">The first matching sequence ends the visible answer.
+        No stop text is sent to the client, including in streamed output. Each line: 1–256 characters.</span>
+    </div>
+    <section class="st-field" aria-label="Structured JSON output">
+      <label class="st-label" for="s-format">Response format</label>
+      <select class="st-input" id="s-format">
+        <option value="text">Text (default)</option>
+        <option value="json_object">JSON object</option>
+        <option value="json_schema">JSON Schema</option>
+      </select>
+      <div id="s-schema-fields" hidden>
+        <label class="st-label" for="s-schema-name">Schema name</label>
+        <input class="st-input" id="s-schema-name" maxlength="64" autocomplete="off"
+               placeholder="my_response">
+        <label class="st-label" for="s-schema-text">JSON Schema</label>
+        <textarea class="st-input" id="s-schema-text" rows="8" spellcheck="false"
+                  maxlength="32768" placeholder='{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}'></textarea>
+      </div>
+      <p class="muted small">Structured output uses a format instruction plus server-side validation, not
+        native grammar-constrained decoding. Streaming JSON is buffered until valid. Invalid output fails.
+        JSON formats disable MCP tool calls for this request.</p>
+    </section>
+    <div class="toggle-row"><span>Show thinking<br><span class="muted small">expanded while it streams</span></span>
+      <button class="st-toggle" id="s-show" role="switch" aria-checked="true" aria-label="Show thinking"></button></div>
+    <div class="toggle-row" id="mcp-row" hidden><span>Use tools from MCP servers<br><span class="muted small"
+      id="mcp-row-sub">the model may call them while it answers</span></span>
+      <button class="st-toggle" id="s-mcp" role="switch" aria-checked="true" aria-label="Use tools from MCP servers"></button></div>
+    <div class="toggle-row" id="esp-row" hidden><span>Experimental speed projection<br><span class="muted small">the
+      engine's control vector; off = the stock model. Switching reads the chat again once</span></span>
+      <button class="st-toggle" id="s-esp" role="switch" aria-checked="true" aria-label="Experimental speed projection"></button></div>
+    <div class="toggle-row"><span>Use for other apps too<br><span class="muted small">omp and other API clients get
+      these settings for anything they don't set themselves</span></span>
+      <button class="st-toggle" id="s-share" role="switch" aria-checked="false" aria-label="Use for other apps too"></button></div>
+    <div class="drawer-actions">
+      <button class="st-btn st-btn--secondary" id="s-reset" type="button">Reset</button>
+      <button class="st-btn st-btn--primary" id="s-apply" type="button">Apply</button>
+    </div>
+  </div>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+<div class="st-toasts" id="toasts" aria-live="polite"></div>
+<script src="web/presets.js"></script>
+<script src="web/runtime_tune.js"></script>
+<script src="web/structured_output.js"></script>
+<script src="web/system_prompts.js"></script>
+<script src="web/chat_sessions.js"></script>
+<script src="web/app.js"></script>
+
+
+
+<!-- STRATA_REASONING_BUDGET_PATCH_V4_BEGIN -->
+<style id="strata-rb-v4-style">
+#strata-rb-v4 {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 9px;
+  margin:4px 6px;
+  border:1px solid rgba(127,127,127,.35);
+  border-radius:9px;
+  background:rgba(127,127,127,.08);
+  color:inherit;
+  font:inherit;
+  box-sizing:border-box;
+  z-index:2147483000;
+}
+#strata-rb-v4.strata-rb-floating {
+  position:fixed;
+  right:14px;
+  bottom:14px;
+  box-shadow:0 4px 22px rgba(0,0,0,.24);
+  backdrop-filter:blur(8px);
+}
+#strata-rb-v4 label {
+  font-size:12px;
+  white-space:nowrap;
+  opacity:.92;
+}
+#strata-rb-v4-input {
+  width:96px;
+  min-width:80px;
+  padding:5px 7px;
+  border:1px solid rgba(127,127,127,.45);
+  border-radius:7px;
+  background:inherit;
+  color:inherit;
+  font:inherit;
+  font-size:12px;
+  box-sizing:border-box;
+}
+#strata-rb-v4-status {
+  font-size:11px;
+  white-space:nowrap;
+  opacity:.72;
+}
+</style>
+
+<script id="strata-rb-v4-script">
+(() => {
+  "use strict";
+
+  if (window.__strataReasoningBudgetV4) return;
+  window.__strataReasoningBudgetV4 = true;
+
+  const STORAGE = "strata.reasoning_budget_tokens";
+  const COOKIE  = "strata_reasoning_budget_tokens";
+  const DEFAULT = 102400;
+  const OLD_DEFAULTS = new Set(["10240", "32768"]);
+
+  function normalize(v) {
+    let n = Number.parseInt(String(v ?? ""), 10);
+    if (!Number.isFinite(n)) n = DEFAULT;
+    if (n < 0) n = 0;
+    if (n > 1000000) n = 1000000;
+    return n;
+  }
+
+  function readCookie() {
+    const prefix = COOKIE + "=";
+    for (const part of document.cookie.split(";")) {
+      const s = part.trim();
+      if (s.startsWith(prefix)) return s.slice(prefix.length);
+    }
+    return null;
+  }
+
+  function current() {
+    return normalize(readCookie() ?? localStorage.getItem(STORAGE) ?? DEFAULT);
+  }
+
+  function save(v) {
+    const n = normalize(v);
+    localStorage.setItem(STORAGE, String(n));
+    document.cookie =
+      COOKIE + "=" + String(n) +
+      "; Path=/; Max-Age=31536000; SameSite=Strict";
+    updateStatus(n);
+    console.info("[Strata reasoning budget V4] next request =", n);
+    return n;
+  }
+
+  function updateStatus(n = current()) {
+    const s = document.getElementById("strata-rb-v4-status");
+    if (!s) return;
+    s.textContent = n === 0 ? "next: unlimited" : `next: ${n} tok`;
+  }
+
+  function makeBox() {
+    if (document.getElementById("strata-rb-v4")) return null;
+
+    const box = document.createElement("div");
+    box.id = "strata-rb-v4";
+    box.title =
+      "Hard thinking-token cap for the next request. " +
+      "0 = unlimited. Changing it does not reload the model.";
+
+    const label = document.createElement("label");
+    label.htmlFor = "strata-rb-v4-input";
+    label.textContent = "Reasoning budget";
+
+    const input = document.createElement("input");
+    input.id = "strata-rb-v4-input";
+    input.type = "number";
+    input.min = "0";
+    input.max = "1000000";
+    input.step = "128";
+    input.value = String(current());
+    input.setAttribute("list", "strata-rb-v4-presets");
+
+    const list = document.createElement("datalist");
+    list.id = "strata-rb-v4-presets";
+    [0,32,64,128,256,300,512,1024,2048,4096,8192,10240,16384,32768,65536,102400]
+      .forEach(v => {
+        const o = document.createElement("option");
+        o.value = String(v);
+        list.appendChild(o);
+      });
+
+    const status = document.createElement("span");
+    status.id = "strata-rb-v4-status";
+
+    const commit = () => {
+      input.value = String(save(input.value));
+    };
+
+    input.addEventListener("change", commit);
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", ev => {
+      if (ev.key === "Enter") {
+        commit();
+        input.blur();
+      }
+    });
+
+    box.append(label, input, list, status);
+    return box;
+  }
+
+  function findThinkingControl() {
+    const nodes = document.querySelectorAll(
+      "button,label,select,[role='button'],[role='combobox']"
+    );
+
+    for (const el of nodes) {
+      const text = [
+        el.textContent || "",
+        el.getAttribute?.("aria-label") || "",
+        el.getAttribute?.("title") || ""
+      ].join(" ");
+
+      if (/\bthinking\b/i.test(text)) return el;
+    }
+    return null;
+  }
+
+  function mount() {
+    let box = document.getElementById("strata-rb-v4");
+    if (!box) box = makeBox();
+    if (!box) return false;
+
+    const thinking = findThinkingControl();
+
+    if (thinking && thinking.parentElement) {
+      box.classList.remove("strata-rb-floating");
+      if (!box.isConnected) {
+        thinking.parentElement.insertAdjacentElement("afterend", box);
+      }
+      updateStatus();
+      return true;
+    }
+
+    if (!box.isConnected) {
+      box.classList.add("strata-rb-floating");
+      document.body.appendChild(box);
+    }
+
+    updateStatus();
+    return false;
+  }
+
+  const stored = readCookie() ?? localStorage.getItem(STORAGE);
+  save(stored === null || OLD_DEFAULTS.has(String(stored)) ? DEFAULT : current());
+
+  function start() {
+    mount();
+
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (mount() || tries >= 40) clearInterval(timer);
+    }, 250);
+
+    const observer = new MutationObserver(() => {
+      const box = document.getElementById("strata-rb-v4");
+      if (!box || !box.isConnected) mount();
+    });
+
+    observer.observe(document.documentElement, {
+      childList:true,
+      subtree:true
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start, {once:true});
+  } else {
+    start();
+  }
+})();
+</script>
+<!-- STRATA_REASONING_BUDGET_PATCH_V4_END -->
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "saved_at": "2026-10-15T09:39:11.7909572+03:00",
+  "model_name": "qwen3.8-flash-next-unsloth-q6_k",
+  "native": "<models>\\Qwen3.8-Flash-Next-Q6_K-00001-of-00005.gguf",
+  "profile_key": "qwen3.8-flash-next-unsloth-q6_k--Qwen3.8-Flash-Next-Q6_K-00001-of-00005.gguf--0--strata.exe--45771776",
+  "native_name": "Qwen3.8-Flash-Next-Q6_K-00001-of-00005.gguf",
+  "native_bytes": 0,
+  "engine_name": "strata.exe",
+  "engine_bytes": 45771776,
+  "settings": {
+    "spec_min_p": 0.75,
+    "pcie_frac": 0.12
+  }
+}

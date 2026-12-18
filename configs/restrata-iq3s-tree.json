@@ -1,0 +1,60 @@
+{
+  "exe": "/opt/ai-tools/strata/engine/build-86-real-cuda12-ninja-release/strata",
+  "cwd": "/opt/ai-tools/strata/terminal/0.1.62",
+  "tokenizer": "/opt/ai-tools/strata/packs/iq3_s/tokenizer",
+  "model_name": "qwen3.8-flash-next-iq3_s",
+  "reasoning_budget_tokens": 102400,
+  "log": "<home>/.local/state/strata/launch/restrata-iq3s-tree.engine.log",
+  "lib_dirs": [
+    "<home>/cuda-libs"
+  ],
+  "host": "0.0.0.0",
+  "port": 8079,
+  "cuda": 12,
+  "gpu": 0,
+  "gpus_asked": true,
+  "api_key": "none",
+  "drafting": "mtp",
+  "open_browser": false,
+  "engine_ready_s": 1008,
+  "launch_set": [
+    "--kv-resident",
+    "--ple-io"
+  ],
+  "args": [
+    "--pack",
+    "/opt/ai-tools/strata/packs/iq3_s",
+    "--native",
+    "/opt/ai-tools/strata/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--ple-gguf",
+    "/opt/ai-tools/strata/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "--expert-profile",
+    "/opt/ai-tools/strata/terminal/0.1.62/data/expert-profile.bin",
+    "--expert-cache",
+    "auto",
+    "--prefill",
+    "auto",
+    "--spec",
+    "4",
+    "--spec-min-p",
+    "0.5",
+    "--mtp",
+    "/opt/ai-tools/strata/mtp/rt",
+    "--max-context",
+    "262144",
+    "--kv",
+    "int8",
+    "--kv-resident",
+    "32768",
+    "--ple-io",
+    "direct",
+    "--pcie-frac",
+    "0.09",
+    "--vram-reserve-mib",
+    "640"
+  ],
+  "env": {
+    "STRATA_PLE_AUTO_RAM": "0",
+    "STRATA_PLE_AUTO_MMAP": "0"
+  }
+}

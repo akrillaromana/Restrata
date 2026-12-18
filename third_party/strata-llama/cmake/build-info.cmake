@@ -1,0 +1,13 @@
+# Minimal build-info for a vendored checkout without .git.
+if(NOT DEFINED BUILD_COMMIT)
+  set(BUILD_COMMIT "unknown")
+endif()
+if(NOT DEFINED BUILD_NUMBER)
+  set(BUILD_NUMBER "0")
+endif()
+if(NOT DEFINED LLAMA_BUILD_COMMIT)
+  set(LLAMA_BUILD_COMMIT "${BUILD_COMMIT}")
+endif()
+if(NOT DEFINED LLAMA_BUILD_NUMBER)
+  set(LLAMA_BUILD_NUMBER "${BUILD_NUMBER}")
+endif()
